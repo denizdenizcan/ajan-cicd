@@ -1,0 +1,5 @@
+{
+  "1001": {"durum": "Kargoya verildi", "kargo": "Yurtiçi Kargo", "tahmini_teslim": "2 iş günü"},
+  "1002": {"durum": "Hazırlanıyor", "kargo": null, "tahmini_teslim": "4 iş günü"},
+  "1003": {"durum": "Teslim edildi", "kargo": "Aras Kargo", "tahmini_teslim": null}
+}

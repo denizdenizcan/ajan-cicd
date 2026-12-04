@@ -1,0 +1,20 @@
+# Ortak sürüm kaydı: model + prompt + ajan birlikte tek bir "release" olarak tanımlanır.
+# "active" alanı hangi release'in çalışacağını belirler. Geri almak için bunu
+# önceki kararlı release'e çevirmek yeterlidir.
+
+active: r1
+
+releases:
+  r1:
+    agent_version: "0.1.0"
+    model: "qwen2.5:0.5b"
+    prompt_file: "prompts/system_v1.txt"
+    temperature: 0.2
+    status: stable
+
+  r2:
+    agent_version: "0.2.0"
+    model: "llama3.2:1b"
+    prompt_file: "prompts/system_v1.txt"
+    temperature: 0.2
+    status: candidate
