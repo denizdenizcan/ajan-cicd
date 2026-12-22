@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -212,12 +213,40 @@ def write_report(base: dict, cand: dict, ok: bool, reasons: list) -> Path:
 
 # ---------- Ana akış ----------
 
+def auto_pick() -> tuple[str, str]:
+    """Kararlı sürüm = status: stable olan; aday = dosyadaki en son eklenen release."""
+    data = yaml.safe_load(VERSIONS_FILE.read_text(encoding="utf-8"))
+    releases = data.get("releases") or {}
+    stable = [name for name, r in releases.items() if r.get("status") == "stable"]
+    if not stable:
+        sys.exit("versions.yaml içinde 'status: stable' olan bir release yok.")
+    return stable[0], list(releases)[-1]
+
+
 def main():
     p = argparse.ArgumentParser(description="Ajan sürümlerini soru setiyle karşılaştırır.")
-    p.add_argument("--baseline", required=True, help="Mevcut kararlı sürüm, ör. r1")
-    p.add_argument("--candidate", required=True, help="Denenecek yeni sürüm, ör. r2")
+    p.add_argument("--baseline", help="Mevcut kararlı sürüm, ör. r1")
+    p.add_argument("--candidate", help="Denenecek yeni sürüm, ör. r2")
+    p.add_argument("--auto", action="store_true",
+                   help="Kararlı sürümü ve en son eklenen sürümü kendisi seçer (CI için)")
     p.add_argument("--url", default="http://127.0.0.1:8000", help="Çalışan uygulamanın adresi")
+    p.add_argument("--print-models", action="store_true",
+                   help="Sadece test edilecek modellerin adlarını yazar (CI için)")
     args = p.parse_args()
+
+    if args.auto:
+        args.baseline, args.candidate = auto_pick()
+    if not args.baseline or not args.candidate:
+        sys.exit("--baseline ve --candidate verin ya da --auto kullanın.")
+
+    if args.print_models:
+        data = yaml.safe_load(VERSIONS_FILE.read_text(encoding="utf-8"))["releases"]
+        print(" ".join(sorted({data[args.baseline]["model"], data[args.candidate]["model"]})))
+        return
+
+    if args.baseline == args.candidate:
+        print(f"Yeni bir aday sürüm yok (en son release '{args.candidate}' zaten kararlı). Test atlandı.")
+        return
 
     check_release_exists(args.baseline)
     check_release_exists(args.candidate)
@@ -241,6 +270,12 @@ def main():
     for r in reasons:
         print(f"  - {r}")
     print(f"Rapor: {report.relative_to(ROOT)}")
+
+    # GitHub Actions'ta çalışıyorsa raporu çalışma sayfasının özetine de ekle
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(report.read_text(encoding="utf-8"))
 
     # Karar çıkış koduna da yansır: 2. dönemde GitHub Actions bunu okuyacak.
     sys.exit(0 if ok else 1)

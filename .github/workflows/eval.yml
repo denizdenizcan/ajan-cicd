@@ -1,0 +1,67 @@
+# Ajan değerlendirme hattı
+# versions.yaml veya bir prompt dosyası değişip GitHub'a gönderildiğinde otomatik çalışır.
+# Kararlı sürüm ile en son eklenen sürümü aynı soru setiyle karşılaştırır.
+# Yeni sürüm testi geçemezse çalışma kırmızı (başarısız) olarak biter.
+
+name: Ajan değerlendirmesi
+
+on:
+  push:
+    paths:
+      - "versions.yaml"
+      - "prompts/**"
+      - "app/**"
+      - "eval/questions.yaml"
+  workflow_dispatch:   # Actions sayfasından elle de başlatılabilir
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Bağımlılıkları yükle
+        run: pip install -r requirements.txt pyyaml
+
+      - name: Ollama kur ve başlat
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > ollama.log 2>&1 &) || true
+          for i in $(seq 1 30); do
+            curl -s http://127.0.0.1:11434 > /dev/null && break
+            sleep 2
+          done
+
+      - name: Test edilecek modelleri indir
+        run: |
+          MODELS=$(python eval/run_eval.py --auto --print-models)
+          echo "İndirilecek modeller: $MODELS"
+          for m in $MODELS; do ollama pull "$m"; done
+
+      - name: Ajan uygulamasını başlat
+        run: |
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > app.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -s http://127.0.0.1:8000/health > /dev/null && break
+            sleep 2
+          done
+
+      - name: Değerlendirmeyi çalıştır (karşılaştır ve karar ver)
+        run: python eval/run_eval.py --auto
+
+      - name: Sonuçları sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: degerlendirme-sonuclari
+          path: |
+            eval/results/
+            app.log
