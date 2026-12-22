@@ -20,7 +20,7 @@ releases:
     status: candidate
   
   r3:
-    agent_version: "0.3.0"
+    agent_version: "0.3.1"
     model: "qwen2.5:0.5b"
     prompt_file: "prompts/system_v2.txt"
     temperature: 0.2
